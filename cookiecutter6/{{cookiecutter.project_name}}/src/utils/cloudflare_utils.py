@@ -1,5 +1,5 @@
 
-# updated 09-27-2026
+# updated 12-23-2026
 
 import json
 import os
@@ -98,31 +98,53 @@ def r2_ls(bucket_name: str, prefix: str = "") -> list[str]:
     return keys
 
 
+# def r2_ls2(bucket_name: str, prefix: str = "", folders_only: bool = False) -> list[str]:
+#     """List R2 objects or virtual folders beneath an optional prefix."""
+#     r2 = get_r2_client()
+
+#     request = {
+#         "Bucket": bucket_name,
+#         "Prefix": prefix,
+#     }
+
+#     if folders_only:
+#         # Makes R2 return immediate child prefixes in CommonPrefixes.
+#         request["Delimiter"] = "/"
+
+#     response = r2.list_objects_v2(**request)
+
+#     if folders_only:
+#         return [
+#             item["Prefix"]
+#             for item in response.get("CommonPrefixes", [])
+#         ]
+
+#     return [
+#         item["Key"]
+#         for item in response.get("Contents", [])
+#     ]
+
+
+# replacement created 12/23/26
 def r2_ls2(bucket_name: str, prefix: str = "", folders_only: bool = False) -> list[str]:
-    """List R2 objects or virtual folders beneath an optional prefix."""
+    """List immediate object keys and virtual folders under a literal R2 prefix.
+
+    Use a trailing slash to list a folder. If folders_only is True, return
+    only virtual folder prefixes. A marker for the requested folder is omitted.
+    """
     r2 = get_r2_client()
+    paginator = r2.get_paginator("list_objects_v2")
+    entries = []
+    for page in paginator.paginate(Bucket=bucket_name, Prefix=prefix, Delimiter="/"):
+        if not folders_only:
+            entries.extend(
+                item["Key"]
+                for item in page.get("Contents", [])
+                if not (prefix.endswith("/") and item["Key"] == prefix)
+            )
+        entries.extend(item["Prefix"] for item in page.get("CommonPrefixes", []))
+    return entries
 
-    request = {
-        "Bucket": bucket_name,
-        "Prefix": prefix,
-    }
-
-    if folders_only:
-        # Makes R2 return immediate child prefixes in CommonPrefixes.
-        request["Delimiter"] = "/"
-
-    response = r2.list_objects_v2(**request)
-
-    if folders_only:
-        return [
-            item["Prefix"]
-            for item in response.get("CommonPrefixes", [])
-        ]
-
-    return [
-        item["Key"]
-        for item in response.get("Contents", [])
-    ]
 
 
 def r2_download_files(
