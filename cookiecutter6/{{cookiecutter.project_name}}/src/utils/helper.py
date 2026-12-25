@@ -1,5 +1,5 @@
 
-# updated 09-27-2026
+# updated 12-25-2026 for changed in setting hf credentials
 
 import os, shutil
 import sys
@@ -185,19 +185,28 @@ def set_env_from_creds(
 
 
 def set_hf_creds(environ: str) -> None:
-    try:
-        if environ =='local':
-            set_env_from_creds(target = 'hf', verbose=False)
+    if environ in ['local', 'halo', 'dgx']:
+        set_env_from_creds(target='hf', verbose=True)
+        os.environ['HF_TOKEN'] = os.environ['HF_API_KEY']
 
-        if environ =='ec2':
-            import utils.aws_utils as aws_utils
-            aws_utils.set_ec2_credentials(secret_name = 'hf/api_key', region = 'us-east-1')
+    elif environ == 'ec2':
+        import utils.aws_utils as aws_utils
+        aws_utils.set_ec2_credentials(
+            secret_name='hf/api_key',
+            region='us-east-1'
+        )
 
-        if environ=='colab':
-            colab.colab_set_hf_token()
-    except:
-        print(f"Failed to set HF credentials for environment: {environ}")
-        raise ValueError(f"Invalid or unsupported environment: {environ}. 'local', 'ec2', 'colab'.")
+    elif environ == 'colab':
+        colab.colab_set_hf_token()
+
+    else:
+        raise ValueError(f"Unsupported environment: {environ}")
+
+    # Standardize credentials across all environments
+    if not os.getenv('HF_TOKEN'):
+        raise ValueError(f"HF_TOKEN not set for environment: {environ}")
+
+    os.environ['HF_API_KEY'] = os.environ['HF_TOKEN']
 
 
 
